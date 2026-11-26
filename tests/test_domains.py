@@ -287,3 +287,49 @@ def test_domains_settings_follow_the_default_provider_and_can_be_switched_off():
     assert Settings(domains_provider="gemini").domains_enabled
     assert not Settings(domains_provider="gemini", domains=False).domains_enabled
     assert not Settings(domains_provider="gemini", llm=False).domains_enabled
+
+
+def _guessed(*domains):
+    data = quiz(*domains)
+    for q in data["questions"]:
+        q["domainGuessed"] = bool(q["domain"])
+    data["syllabus"] = {"certification": "C", "url": "https://old", "domains": ["A", "B"]}
+    return {k: data[k] for k in ("title", "author", "attempt", "source", "timeLimitMinutes", "timeLimitText", "syllabus", "questions")}
+
+
+def test_saving_again_keeps_the_guesses_and_the_syllabus_of_the_file_on_disk():
+    on_disk = json.dumps(_guessed("A", "B", "", "")).encode()
+    fresh = json.dumps(quiz()).encode()                       # as Udemy gives it: no domains
+    got = json.loads(domains.keep_guesses(on_disk, fresh))
+    assert [(q["domain"], q.get("domainGuessed")) for q in got["questions"]] == [("A", True), ("B", True), ("", None), ("", None)]
+    assert got["syllabus"]["url"] == "https://old"
+    assert list(got)[-2:] == ["syllabus", "questions"]        # the record sits before the questions
+
+
+def test_a_domain_from_udemy_or_a_changed_question_is_not_overwritten():
+    on_disk = _guessed("A", "B", "A", "B")
+    fresh = quiz("Udemy label", "", "", "")
+    fresh["questions"][2]["question"] = "A different question now"
+    got = json.loads(domains.keep_guesses(json.dumps(on_disk).encode(), json.dumps(fresh).encode()))
+    assert [q["domain"] for q in got["questions"]] == ["Udemy label", "B", "", "B"]
+    assert "domainGuessed" not in got["questions"][0]
+
+
+def test_nothing_changes_without_guesses_to_keep_or_with_unreadable_files():
+    fresh = json.dumps(quiz()).encode()
+    assert domains.keep_guesses(json.dumps(quiz("A", "B")).encode(), fresh) == fresh     # domains from Udemy, not guesses
+    assert domains.keep_guesses(b"not json", fresh) == fresh
+    assert domains.keep_guesses(None, fresh) == fresh
+    assert domains.keep_guesses(json.dumps(_guessed("A")).encode(), b"not json") == b"not json"
+
+
+def test_saving_the_json_again_through_the_server_keeps_the_guesses(tmp_path, monkeypatch):
+    jobs = []
+    monkeypatch.setattr(server.exam_domains, "write_domains", lambda file, settings: jobs.append(file))
+    h = {"X-File-Path": "Udemy/C/01-all%20questions.json", "X-Mathesis-Kind": "quiz-json"}
+    with _client(tmp_path, domains_provider="gemini") as c:
+        assert c.post("/write", content=json.dumps(_guessed("A", "B", "A", "B")).encode(), headers=h).status_code == 200
+        assert c.post("/write", content=json.dumps(quiz()).encode(), headers=h).status_code == 200
+    saved = json.loads(next(tmp_path.rglob("01-all questions.json")).read_text())
+    assert [q["domain"] for q in saved["questions"]] == ["A", "B", "A", "B"] and saved["syllabus"]["url"] == "https://old"
+    assert jobs == []                                         # every question has a domain again: no job, no guessing

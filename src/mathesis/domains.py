@@ -306,6 +306,34 @@ def add_domains(data: dict, course: str, client, fetch=webtext.fetch_text, searc
     return len(placed)
 
 
+def keep_guesses(old: bytes | str | None, new: bytes) -> bytes:
+    """A quiz JSON saved again comes from Udemy with no guessed domains. Put back the ones the file on disk (`old`) already has,
+    so saving twice does not guess twice (the model and the syllabus page it finds can differ from one run to the next).
+    A guess is carried over only for the same question (same number and text) that still has no domain, together with the
+    `syllabus` record. Anything else is left to the job. Returns `new` unchanged when nothing is carried over."""
+    try:
+        before, after = json.loads(old or ""), json.loads(new)
+        old_qs = {q.get("number"): q for q in before["questions"] if q.get("domainGuessed") and str(q.get("domain") or "").strip()}
+        new_qs = after["questions"]
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return new
+    if not old_qs or not isinstance(new_qs, list) or not isinstance(before, dict) or not isinstance(after, dict):
+        return new
+    carried = 0
+    for q in new_qs:
+        was = old_qs.get(q.get("number")) if isinstance(q, dict) else None
+        if was and not str(q.get("domain") or "").strip() and was.get("question") == q.get("question"):
+            q["domain"], q["domainGuessed"] = was["domain"], True
+            carried += 1
+    if not carried:
+        return new
+    if isinstance(before.get("syllabus"), dict) and "syllabus" not in after:
+        after.pop("questions")
+        after["syllabus"] = before["syllabus"]     # just before the questions, as in the file the userscript wrote
+        after["questions"] = new_qs
+    return (json.dumps(after, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+
+
 def write_domains(file: str | Path, settings: Settings, run=subprocess.run, fetch=webtext.fetch_text, search=webtext.search,
                   cache_dir: Path = CACHE_DIR) -> str | None:
     """Add the missing domains to the quiz JSON `file`; the outcome is a desktop notification. Returns why nothing was

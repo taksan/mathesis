@@ -425,6 +425,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 notify("Lesson conversion failed", f"{target.name}: {e.message}", error=True, enabled=settings.notify)
                 raise ApiError(e.status, e.message)
         written, kept, hashed = content, False, None
+        if kind == "quiz-json" and target.is_file():   # saved again: the domains guessed before are kept, not guessed anew
+            try:
+                content = written = exam_domains.keep_guesses(target.read_bytes(), content)
+            except OSError:
+                pass
         if kind == "quiz-attempt":   # the attempt file of the quiz platform: the userscript names the quiz by title, the hash comes from the saved quiz
             if target.suffix != ".json":
                 raise ApiError(400, "attempts must use a .json path")
