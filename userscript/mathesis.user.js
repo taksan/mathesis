@@ -75,6 +75,8 @@
 
   // Folder under the server's MATHESIS_ROOT (the server decides where that is on disk).
   const BASE_DIR = 'Google Skills';
+  // A course opened on its own (a link to /course_templates/N, no learning path in the breadcrumb) goes in this folder.
+  const NO_PATH_DIR = 'No learning path';
 
   const normalizeName = (s) => (s || '').replace(/[:/]/g, '_').replace(/\s+/g, ' ').trim();
 
@@ -96,13 +98,13 @@
     const lastItem = document.querySelector('.breadcrumbs-container li:last-child');
     const menu = document.querySelector('ql-contents-menu');
 
-    const learningPath = normalizeName(pathLink && pathLink.textContent);
+    const learningPath = normalizeName(pathLink && pathLink.textContent) || NO_PATH_DIR;
     const course = normalizeName(courseLink && courseLink.textContent);
     const activity = normalizeName(
       (menu && menu.getAttribute('selectedcontenttitle')) || (lastItem && lastItem.textContent)
     );
-    if (!learningPath || !course || !activity) {
-      throw new Error(`Breadcrumb incomplete: [${learningPath}] [${course}] [${activity}]`);
+    if (!course || !activity) {
+      throw new Error(`Breadcrumb incomplete: [${course}] [${activity}]`);
     }
 
     return `${BASE_DIR}/${learningPath}/${course}/${lessonPrefix(menu)}${activity}.md`;

@@ -175,6 +175,8 @@ They override the config file; command-line flags override them.
 
 The userscripts only send paths relative to `MATHESIS_ROOT` (`Google Skills/...`, `Udemy/...`), so no local folder is exposed in them. To move your notes, change `MATHESIS_ROOT` on the server; the server refuses absolute paths and anything that escapes the root.
 
+Google Skills pages are saved as `Google Skills/<learning path>/<course>/NN-<lesson>.md`. A course opened on its own (a link to `/course_templates/N`, so the breadcrumb has no learning path) goes under `Google Skills/No learning path/<course>/`; move the folder if you want it elsewhere.
+
 ## How the notes are made
 
 1. **extract**: transcript to a faithful fact list, including a *Decision guide* when the lesson helps choose between options.
