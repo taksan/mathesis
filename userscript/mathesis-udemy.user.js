@@ -825,7 +825,7 @@
     { chip: 'all', kinds: ['all'], save: saveAll,
       tipOn: 'Saves every question with its explanations as NN-all questions.md (a clean copy of the whole test) and as NN-all questions.json (for other tools). Overwrites the previous files.',
       tipOff: 'Copies every question with its explanations to the clipboard. The server is offline: an offline copy is kept in this browser, and nothing reaches your notes.' },
-    { chip: 'json', kinds: ['json'], save: saveJson,
+    { chip: 'json', kinds: ['json'], save: () => saveJson(),
       tipOn: 'Saves every question as a JSON file (options, correct answers, explanations) for other tools. Overwrites the previous file.',
       tipOff: 'Copies every question as JSON to the clipboard. The server is offline: an offline copy is kept in this browser, and nothing reaches your notes.' },
     { chip: 'attempt', kinds: ['import'], save: saveAttempt,
@@ -1657,12 +1657,16 @@
       });
   }
   // The "all" button: the whole test as Markdown (NN-all questions.md) and JSON (NN-all questions.json), read from the page once.
-  // Offline, only the Markdown goes to the clipboard (the JSON would replace it there): the json button still copies the JSON.
+  // Offline, only the Markdown goes to the clipboard (the JSON would replace it there), and the JSON is kept as an offline copy (downloadable from the panel; domains stay empty).
   async function saveAll() {
     const questions = await collectAllQuestions();
     if (!questions) return;
     const saved = await copyLesson(true, questions);
     if (saved && serverUp) await saveJson(questions);
+    else if (!serverUp) { // offline: the JSON is kept as an offline copy too (no clipboard: it would replace the Markdown); download it from the panel
+      const json = await getQuizJson(questions);
+      try { if (json) keepOffline('quiz-json', jsonPathToWrite(), json); } catch (e) { console.error(e); }
+    }
   }
   // Nothing to review: no question was answered wrong or marked (a perfect score, or an attempt without answers).
   const hasReview = () => pills().some((p) => (p.name === 'incorrect' || p.name === 'marked') && p.count > 0);

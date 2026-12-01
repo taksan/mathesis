@@ -47,7 +47,11 @@ Other commands: `mathesis doctor` (checks everything), `mathesis summarize PATH`
 The scripts work without Python or the server. You get no summaries, lab guides or notes folder; you copy or download the text and keep it yourself.
 
 1. Install a userscript manager (Violentmonkey or Tampermonkey).
-2. Open `userscript/mathesis.user.js` (Google Skills) and `userscript/mathesis-udemy.user.js` (Udemy) from a clone, or their *Raw* view on GitHub, and let the manager install them (or paste them into a new script). They then try to update from `127.0.0.1:5000`, which finds nothing; update by installing the new file.
+2. Open the *Raw* link of each script on GitHub; the manager offers to install it (click **Install** / **Confirm installation**):
+   - Google Skills: <https://github.com/taksan/mathesis/raw/refs/heads/main/userscript/mathesis.user.js>
+   - Udemy: <https://github.com/taksan/mathesis/raw/refs/heads/main/userscript/mathesis-udemy.user.js>
+
+   Or, from a clone, open the files in `userscript/`, or paste them into a new script. The scripts try to update from `127.0.0.1:5000`, which finds nothing without the server; update by installing the new file again from the same link.
 
 What works with no server (the panel says "Server offline" and the chips say *copy*):
 
