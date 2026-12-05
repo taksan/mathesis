@@ -99,6 +99,12 @@
     const menu = document.querySelector('ql-contents-menu');
 
     const learningPath = normalizeName(pathLink && pathLink.textContent) || NO_PATH_DIR;
+    // A lab opened on its own (/focuses/N: breadcrumb is only Home > Lab, no course, no outline) is its own course: <title>/<title>.md
+    if (!courseLink && !menu) {
+      const title = normalizeName(lastItem && lastItem.textContent) || normalizeName(document.title.split('|')[0]);
+      if (!title) throw new Error('Breadcrumb incomplete: no title');
+      return `${BASE_DIR}/${learningPath}/${title}/${title}.md`;
+    }
     const course = normalizeName(courseLink && courseLink.textContent);
     const activity = normalizeName(
       (menu && menu.getAttribute('selectedcontenttitle')) || (lastItem && lastItem.textContent)
@@ -115,9 +121,10 @@
     const course = [...document.querySelectorAll('.breadcrumbs-container a')].find((a) => /\/course_templates\/\d+$/.test(a.getAttribute('href') || ''));
     const menu = document.querySelector('ql-contents-menu');
     const lastItem = document.querySelector('.breadcrumbs-container li:last-child');
+    const lesson = normalizeName((menu && menu.getAttribute('selectedcontenttitle')) || (lastItem && lastItem.textContent));
     const meta = {
-      course: normalizeName(course && course.textContent),
-      lesson: normalizeName((menu && menu.getAttribute('selectedcontenttitle')) || (lastItem && lastItem.textContent)),
+      course: normalizeName(course && course.textContent) || (!menu ? lesson : ''), // a standalone lab is its own course
+      lesson,
       url: location.href,
     };
     return encodeURIComponent(JSON.stringify(meta));
